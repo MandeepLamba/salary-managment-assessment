@@ -1,13 +1,5 @@
 """
 schemas.py — Pydantic v2 request / response schemas.
-
-Naming convention
------------------
-<Model>Base      – shared fields used for both create and update
-<Model>Create    – fields required on creation (POST body)
-<Model>Update    – all fields optional (PATCH body)
-<Model>Response  – full shape returned to the client
-<Model>List      – paginated list wrapper
 """
 from datetime import date, datetime
 from typing import Generic, TypeVar
@@ -93,10 +85,7 @@ class EmployeeBase(BaseModel):
 
 
 class EmployeeCreate(EmployeeBase):
-    """
-    current_salary is required on creation.
-    A SalaryHistory row with reason='initial' is automatically created.
-    """
+    """current_salary required on creation; auto-creates initial SalaryHistory row."""
     current_salary: float = Field(..., gt=0)
 
     @field_validator("current_salary")
@@ -108,7 +97,11 @@ class EmployeeCreate(EmployeeBase):
 
 
 class EmployeeUpdate(BaseModel):
-    """All fields optional — only supplied fields are updated (PATCH semantics)."""
+    """
+    PATCH semantics — all fields optional.
+    If current_salary is supplied and differs from the stored value,
+    the router auto-creates a SalaryHistory record.
+    """
     first_name: str | None = Field(None, min_length=1, max_length=80)
     last_name: str | None = Field(None, min_length=1, max_length=80)
     email: EmailStr | None = None
@@ -119,10 +112,11 @@ class EmployeeUpdate(BaseModel):
     hire_date: date | None = None
     is_active: bool | None = None
     currency: str | None = Field(None, min_length=3, max_length=3)
+    current_salary: float | None = Field(None, gt=0)
 
 
 class SalaryUpdateRequest(BaseModel):
-    """Used to change an employee's salary.  Always records a SalaryHistory row."""
+    """Dedicated salary-change endpoint — always records a SalaryHistory row."""
     new_salary: float = Field(..., gt=0)
     currency: str = Field("USD", min_length=3, max_length=3)
     effective_date: date
@@ -147,7 +141,6 @@ class EmployeeDetailResponse(EmployeeResponse):
 
 # ── Insight schemas ───────────────────────────────────────────────────────────
 class SalaryStats(BaseModel):
-    """Descriptive salary statistics for a cohort."""
     count: int
     min_salary: float
     max_salary: float
@@ -169,8 +162,7 @@ class JobTitleCountrySalary(BaseModel):
 
 
 class SalaryBandBucket(BaseModel):
-    """A single bucket in a salary distribution histogram."""
-    band_label: str          # e.g. "50k–75k"
+    band_label: str
     lower_bound: float
     upper_bound: float
     count: int
@@ -178,6 +170,7 @@ class SalaryBandBucket(BaseModel):
 
 
 class DepartmentPayroll(BaseModel):
+    """Used by SPECS.md /insights/department-payroll endpoint."""
     department_id: int
     department_name: str
     headcount: int
@@ -186,8 +179,17 @@ class DepartmentPayroll(BaseModel):
     currency: str
 
 
+class DepartmentInsight(BaseModel):
+    """Used by /insights/by-department endpoint (task spec)."""
+    department_id: int
+    department_name: str
+    employee_count: int
+    avg_salary: float
+    total_payroll: float
+
+
 class OrgKPIs(BaseModel):
-    """Organisation-level summary cards shown at the top of the Insights page."""
+    """Full KPI set from SPECS.md /insights/kpis."""
     total_employees: int
     active_employees: int
     total_annual_payroll: float
@@ -197,6 +199,18 @@ class OrgKPIs(BaseModel):
     lowest_salary: float
     num_departments: int
     num_countries: int
+
+
+class OrgOverview(BaseModel):
+    """Condensed overview for /insights/overview (task spec)."""
+    total_employees: int
+    active_employees: int
+    total_payroll: float
+    avg_salary: float
+    countries_count: int
+    departments_count: int
+    highest_paid: float
+    lowest_paid: float
 
 
 class InsightsSummary(BaseModel):

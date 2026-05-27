@@ -61,7 +61,7 @@ class Department(Base):
 
     # Relationship
     employees: Mapped[list["Employee"]] = relationship(
-        "Employee", back_populates="department", lazy="dynamic"
+        "Employee", back_populates="department", lazy="select"
     )
 
     def __repr__(self) -> str:  # pragma: no cover
@@ -101,7 +101,8 @@ class Employee(Base):
     # Relationships
     department: Mapped["Department"] = relationship("Department", back_populates="employees")
     salary_history: Mapped[list["SalaryHistory"]] = relationship(
-        "SalaryHistory", back_populates="employee", order_by="SalaryHistory.effective_date.desc()"
+        "SalaryHistory", back_populates="employee"
+        # ordering is applied explicitly in queries, not here
     )
 
     # ── Composite indexes for common query patterns ───────────────────────────
